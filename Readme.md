@@ -2,6 +2,24 @@
 
 A Flask application that predicts a student's mathematics score from demographic information, test-preparation status, and reading and writing scores. The project includes a saved preprocessing pipeline and trained model, a browser-based prediction form, and instructions for building and publishing a Docker image to Azure Container Registry (ACR).
 
+## Model results
+
+The model-training notebook reports the following test-set results. R² closer to 1 is better; lower MAE and RMSE indicate smaller errors in mathematics-score points.
+
+| Model | Test R² | Test MAE | Test RMSE |
+|---|---:|---:|---:|
+| Ridge | **0.8806** | **4.2111** | **5.3904** |
+| Linear Regression | 0.8804 | 4.2148 | 5.3940 |
+| Random Forest Regressor | 0.8533 | 4.6031 | 5.9750 |
+| CatBoosting Regressor | 0.8516 | 4.6125 | 6.0086 |
+| AdaBoost Regressor | 0.8502 | 4.6984 | 6.0375 |
+| XGBRegressor | 0.8278 | 5.0577 | 6.4733 |
+| Lasso | 0.8253 | 5.1579 | 6.5197 |
+| K-Neighbors Regressor | 0.7838 | 5.6210 | 7.2530 |
+| Decision Tree | 0.7608 | 5.9250 | 7.6292 |
+
+Ridge is the top model in the notebook comparison, but the training pipeline does not currently evaluate Ridge. The checked-in `artifacts/model.pkl` is a Linear Regression model; its saved-artifact replay produced R² 0.880433, MAE 4.214763, and RMSE 5.393994. These scores are informational and depend on the serialized model and dependency versions.
+
 ## What the application does
 
 - Presents a home page at `/`.
@@ -34,9 +52,12 @@ The application uses the checked-in model artifacts for predictions; it does not
 │   ├── exception.py
 │   ├── logger.py
 │   └── utils.py
-└── templates/
+├── templates/
     ├── home.html                   # Prediction form
     └── index.html                  # Home page
+└── tests/
+    ├── test_application.py         # Flask route tests
+    └── test_data_ingestion.py      # Portable dataset-path test
 ```
 
 ## Run locally on Windows
@@ -58,6 +79,13 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
+To run the test suite, install pytest and run it from the project root:
+
+```powershell
+python -m pip install pytest==8.4.2
+python -m pytest
+```
+
 Open [http://localhost:5000](http://localhost:5000). The app listens on port `5000` and binds to `0.0.0.0`, which also allows Docker to expose it outside the container.
 
 The prediction form accepts gender, race/ethnicity, parental education, lunch type, test-preparation status, and reading/writing scores. The model's prediction is the mathematics score.
@@ -70,7 +98,7 @@ The training pipeline reads `notebook/data/stud.csv`, creates train/test splits 
 python -m src.components.data_ingestion
 ```
 
-**Portability note:** `src/components/data_ingestion.py` currently reads the dataset from the hard-coded path `C:/D drive/MLproject/notebook/data/stud.csv`. On another computer or in a different checkout location, update that path to point to the local `notebook/data/stud.csv` before running training. Training writes generated data and model artifacts under `artifacts/`, including `model.pkl` and `preprocessor.pkl`.
+The training pipeline reads `notebook/data/stud.csv` relative to the project, so it works from different checkout locations. Training writes generated data and model artifacts under `artifacts/`, including `model.pkl` and `preprocessor.pkl`.
 
 ## Build and run with Docker
 
@@ -166,12 +194,12 @@ Pushing to ACR stores the image; it does not deploy or run it in Azure. To serve
 
 ## GitHub Actions deployment
 
-The workflow in `.github/workflows/main_gempriceprediction.yml` is triggered by pushes to the `main` branch or a manual dispatch. It deploys the application package to the configured Azure Web App using a GitHub Actions secret named `AZUREAPPSERVICE_PUBLISHPROFILE_EF40C19E11A74CEE82A21D995823CCCF`.
+The workflow in `.github/workflows/student-performance-prediction.yml` is triggered by pushes to the `main` branch or a manual dispatch. It runs the pytest suite, then deploys the application package to Azure Web App. Configure the repository variable `AZURE_WEBAPP_NAME` with the target Web App name and the repository secret `AZUREAPPSERVICE_PUBLISH_PROFILE` with that app's publish profile before enabling deployment.
 
 This workflow is separate from the manual Docker-to-ACR commands above: it does not build or push a container image.
 
 ## Notes
 
-- The Python dependencies in `requirements.txt` are not version-pinned. For reproducible deployments, pin and test dependency versions alongside the versions used to create the pickle artifacts.
+- Dependencies in `requirements.txt` are pinned to specific versions.
 - Pickled scikit-learn models can be incompatible across dependency versions. If loading the saved artifacts fails, use compatible package versions or regenerate the artifacts in the target environment.
 - The Flask development server is used by `application.py`; configure a production WSGI server and appropriate Azure settings before using the app for production workloads.

@@ -2,7 +2,7 @@
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 # More info on Python, GitHub Actions, and Azure App Service: https://aka.ms/python-webapps-actions
 
-name: Build and deploy Python app to Azure Web App - gempriceprediction
+name: Student Exam Performance Prediction
 
 on:
   push:
@@ -15,19 +15,20 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
       - name: Set up Python version
-        uses: actions/setup-python@v1
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.8'
+          python-version: '3.13'
 
       - name: Create virtual environment and install dependencies
         run: |
           python -m venv venv
-          .\venv\Scripts\python.exe -m pip install -r requirements.txt
+          .\venv\Scripts\python.exe -m pip install -r requirements.txt pytest==8.4.2
 
-      # Optional: Add step to run tests here (PyTest, Django test suites, etc.)
+      - name: Run tests
+        run: .\venv\Scripts\python.exe -m pytest
 
       - name: Upload artifact for deployment jobs
         uses: actions/upload-artifact@v4
@@ -38,6 +39,7 @@ jobs:
             !venv/
 
   deploy:
+    if: ${{ vars.AZURE_WEBAPP_NAME != '' }}
     runs-on: windows-latest
     needs: build
     environment:
@@ -55,6 +57,6 @@ jobs:
         uses: azure/webapps-deploy@v2
         id: deploy-to-webapp
         with:
-          app-name: 'gempriceprediction'
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
           slot-name: 'Production'
-          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_EF40C19E11A74CEE82A21D995823CCCF }}
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISH_PROFILE }}
